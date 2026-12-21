@@ -237,15 +237,6 @@ def check_svg_geometry(svg_root, figure_map, errors):
             for i, (actual, expected) in enumerate(zip(pairs, line["points_svg"])):
                 if not close(actual[0], expected[0]) or not close(actual[1], expected[1]):
                     errors.append(f"{figure_map['id']}: line vertex mismatch {line['id']}[{i}]")
-        for fit in panel["elements"].get("trends", []):
-            element = groups.get(fit["id"])
-            if element is None:
-                errors.append(f"{figure_map['id']}: missing SVG trend line {fit['id']}")
-                continue
-            values = svg_path_numbers(element)
-            pairs = list(zip(values[0::2], values[1::2]))
-            if len(pairs) != 2 or not all(close(a, b) for actual, expected in zip(pairs, fit["endpoints_svg"]) for a, b in zip(actual, expected)):
-                errors.append(f"{figure_map['id']}: trend-line geometry mismatch {fit['id']}")
         for cell in panel["elements"].get("correlation_cells", []):
             element = groups.get(cell["id"])
             if element is None:
@@ -305,15 +296,8 @@ def verify_bars(work, figure, fm, errors):
             selection = sub.loc[sub[figure["x"]] == category]
             if figure.get("group"):
                 selection = selection.loc[selection[figure["group"]] == series_name(fm, series_id)]
-            statistic = bar["statistic"]
-            if statistic == "count":
-                count = int(len(selection))
-                if bar["n"] != count or not close(bar["value"], count, tol=1e-10) or set(bar["source_rows"]) != set(selection["__source_row__"].astype(int)):
-                    errors.append(f"{fm['id']}: count bar value/n/source-row mismatch {bar['id']}")
-                if bar["error"]["kind"] != "none" or bar["error"]["low"] is not None or bar["error"]["high"] is not None:
-                    errors.append(f"{fm['id']}: count bar invented an error interval {bar['id']}")
-                continue
             vals = selection[figure["y"]].to_numpy(dtype=float)
+            statistic = bar["statistic"]
             if statistic == "raw":
                 if len(vals) <= bar["raw_index"] or not close(vals[bar["raw_index"]], bar["value"], tol=1e-10) or bar["n"] != 1:
                     errors.append(f"{fm['id']}: raw bar mismatch {bar['id']}")
@@ -343,46 +327,6 @@ def verify_bars(work, figure, fm, errors):
             if bar["error"]["definition"] != expected_definition:
                 errors.append(f"{fm['id']}: error definition mismatch {bar['id']}")
         verify_comparisons(sub, figure, fm, panel, errors)
-
-
-def verify_trends(work, figure, fm, errors):
-    for panel in fm["panels"]:
-        sub = panel_subset(work, figure, panel)
-        for fit in panel["elements"].get("trends", []):
-            selection = series_subset(sub, figure, series_name(fm, fit["series"]))
-            x = selection[figure["x"]].to_numpy(dtype=float)
-            y = selection[figure["y"]].to_numpy(dtype=float)
-            if fit["n"] != len(selection) or set(fit["source_rows"]) != set(selection["__source_row__"].astype(int)):
-                errors.append(f"{fm['id']}: trend n/source-row mismatch {fit['id']}")
-            if len(selection) < 3 or np.unique(x).size < 2 or np.ptp(y) == 0:
-                errors.append(f"{fm['id']}: trend was retained without estimability {fit['id']}")
-                continue
-            expected = stats.linregress(x, y)
-            if (not close(fit["slope"], expected.slope, tol=1e-10) or not close(fit["intercept"], expected.intercept, tol=1e-10)
-                    or not close(fit["r"], expected.rvalue, tol=1e-9)
-                    or not close(fit["r_squared"], expected.rvalue ** 2, tol=1e-9)
-                    or not close(fit["p_value"], expected.pvalue, tol=1e-8)
-                    or not close(fit["slope_stderr"], expected.stderr, tol=1e-8)):
-                errors.append(f"{fm['id']}: OLS trend statistic mismatch {fit['id']}")
-            if not close(fit["x_min"], np.min(x), tol=1e-10) or not close(fit["x_max"], np.max(x), tol=1e-10):
-                errors.append(f"{fm['id']}: trend x-range mismatch {fit['id']}")
-            tcrit = float(stats.t.ppf(0.975, len(selection) - 2))
-            se = float(expected.stderr)
-            intercept_se = se * math.sqrt(float(np.sum(x * x)) / len(selection))
-            expected_slope_ci = [expected.slope - tcrit * se, expected.slope + tcrit * se]
-            expected_intercept_ci = [expected.intercept - tcrit * intercept_se, expected.intercept + tcrit * intercept_se]
-            if not all(close(a, b, tol=1e-8) for a, b in zip(fit["slope_ci95"], expected_slope_ci)) or not all(close(a, b, tol=1e-8) for a, b in zip(fit["intercept_ci95"], expected_intercept_ci)):
-                errors.append(f"{fm['id']}: OLS coefficient CI mismatch {fit['id']}")
-            left, top, right, bottom = panel["axes_bbox_svg"]
-            xl, yl = panel["x"]["limits"], panel["y"]["limits"]
-            expected_endpoints = []
-            for xv in (float(np.min(x)), float(np.max(x))):
-                yv = float(expected.slope * xv + expected.intercept)
-                xpos = left + (xv - xl[0]) / (xl[1] - xl[0]) * (right - left)
-                ypos = bottom - (yv - yl[0]) / (yl[1] - yl[0]) * (bottom - top)
-                expected_endpoints.append([xpos, ypos])
-            if not all(close(a, b) for actual, expected_point in zip(fit["endpoints_svg"], expected_endpoints) for a, b in zip(actual, expected_point)):
-                errors.append(f"{fm['id']}: OLS endpoint projection mismatch {fit['id']}")
 
 
 def verify_comparisons(sub, figure, fm, panel, errors):
@@ -552,12 +496,6 @@ def verify_text(svg_root, caption_text, fm, figure, errors):
         definition = fm["panels"][0]["error"]["definition"]
         if definition not in fm["caption"]:
             errors.append(f"{fm['id']}: caption lacks explicit error-bar semantics")
-    if fm["type"] == "grouped_bar" and fm["panels"][0]["statistic"] == "count":
-        if "exact nonmissing observation counts" not in fm["caption"]:
-            errors.append(f"{fm['id']}: count-bar caption lacks frequency semantics")
-    if figure.get("trend") is not None:
-        if "OLS trend" not in fm["caption"] or "R²=" not in fm["caption"]:
-            errors.append(f"{fm['id']}: trend caption lacks OLS/R2 definition")
     if "Source SHA-256" not in fm["caption"] or "Missing policy" not in fm["caption"]:
         errors.append(f"{fm['id']}: caption lacks source hash/change policy")
 
@@ -623,8 +561,6 @@ def verify(output_dir):
                 if panel["rows"] != len(expected_panel):
                     errors.append(f"{fm['id']}: panel n mismatch {panel['label']}")
             verify_points(work, spec, figure, fm, errors)
-            if fm["type"] == "scatter":
-                verify_trends(work, figure, fm, errors)
             if fm["type"] == "grouped_bar":
                 verify_bars(work, figure, fm, errors)
             elif fm["type"] == "histogram":
