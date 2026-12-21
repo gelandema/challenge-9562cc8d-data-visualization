@@ -16,7 +16,7 @@
     "source": "resources"
   },
   "cases": {
-    "advisory_facet": {
+    "narrow_facet": {
       "baseline_v1_0": {
         "visualize_exit": 1,
         "status": "partial",
@@ -24,10 +24,10 @@
         "verified": null
       },
       "skill_v1_1_0": {
-        "visualize_exit": 0,
-        "status": "passed",
-        "verify_exit": 0,
-        "verified": true
+        "visualize_exit": 1,
+        "status": "partial",
+        "verify_exit": null,
+        "verified": null
       }
     },
     "count_bar": {
@@ -84,9 +84,9 @@
     }
   },
   "measured_deltas": {
-    "advisory_facet_false_partial": {
+    "narrow_facet_conservative": {
       "baseline": "partial",
-      "skill": "passed"
+      "skill": "partial"
     },
     "new_chart_capability_cases": {
       "baseline_passed": 0,

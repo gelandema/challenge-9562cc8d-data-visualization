@@ -399,18 +399,18 @@ class SyntheticVisualizationTests(unittest.TestCase):
         errors = verify_visualization.verify(out)
         self.assertTrue(any("OLS trend statistic mismatch" in e for e in errors), errors)
 
-    def test_31_advisory_warning_preserves_completed_status(self):
+    def test_31_narrow_panel_warning_remains_blocking(self):
         fig = {"id": "narrow", "type": "scatter", "x": "x", "y": "y", "facet": "grp", "x_label": "X"}
         def mutate(spec):
             spec["export"].update({"width_mm": 75, "height_mm": 82})
         out, summary, errors = self.render(fig, mutate=mutate, expect_errors=True)
         self.assertEqual([], errors)
-        self.assertEqual("passed", summary["status"])
-        self.assertTrue(any(w["code"] == "narrow_panels" and w["severity"] == "advisory" for w in summary["warnings"]))
+        self.assertEqual("partial", summary["status"])
+        self.assertTrue(any(w["code"] == "narrow_panels" and w["severity"] == "blocking" for w in summary["warnings"]))
         result = json.loads((out / "result.json").read_text())
-        self.assertEqual("passed", result["status"])
-        self.assertEqual(1, result["summary"]["advisory_warning_count"])
-        self.assertEqual(0, result["summary"]["blocking_warning_count"])
+        self.assertEqual("partial", result["status"])
+        self.assertEqual(0, result["summary"]["advisory_warning_count"])
+        self.assertEqual(1, result["summary"]["blocking_warning_count"])
 
     def test_32_two_command_workflow_inspect_run_verify_finalize(self):
         spec = self.spec()

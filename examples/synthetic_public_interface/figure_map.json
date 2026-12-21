@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "case_id": "synthetic-public-interface",
   "spec_sha256": "43d0e8a84dc19ae1a26e59345dd55e86abfe9c1f71ddf9dadf31b4c87c4d2908",
-  "code_sha256": "a90a89446e3bacd99722eb8bc59ef254f6c83c99cfb431ae43af08b3affff473",
+  "code_sha256": "5515a5b3e640e03ecd1b2a346f68dbd349364c400480036213c3af8f2dbfc590",
   "figures": [
     {
       "id": "calibration_scatter",

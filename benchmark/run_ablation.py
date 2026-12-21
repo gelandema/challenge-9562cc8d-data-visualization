@@ -146,9 +146,9 @@ def main(argv=None):
     with tempfile.TemporaryDirectory(prefix="viz-ablation-") as td:
         work = Path(td)
         cases = {
-            "advisory_facet": run_case(
-                "advisory_facet",
-                {"id": "advisory", "type": "scatter", "x": "x", "y": "y", "facet": "grp", "x_label": "X",
+            "narrow_facet": run_case(
+                "narrow_facet",
+                {"id": "narrow", "type": "scatter", "x": "x", "y": "y", "facet": "grp", "x_label": "X",
                  "export": {"width_mm": 75, "height_mm": 82, "dpi": 300}},
                 baseline, skill, work),
             "count_bar": run_case(
@@ -172,9 +172,9 @@ def main(argv=None):
         "cases": cases,
         "workflow": workflow,
         "measured_deltas": {
-            "advisory_facet_false_partial": {
-                "baseline": cases["advisory_facet"]["baseline_v1_0"]["status"],
-                "skill": cases["advisory_facet"]["skill_v1_1_0"]["status"],
+            "narrow_facet_conservative": {
+                "baseline": cases["narrow_facet"]["baseline_v1_0"]["status"],
+                "skill": cases["narrow_facet"]["skill_v1_1_0"]["status"],
             },
             "new_chart_capability_cases": {
                 "baseline_passed": sum(cases[k]["baseline_v1_0"]["visualize_exit"] == 0 for k in ("count_bar", "ols_trend")),

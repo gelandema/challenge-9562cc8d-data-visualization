@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "output_dir": "C:\\Users\\ASUS\\AppData\\Local\\Temp\\brain\\viz-example-29f3177afbab488d9b1d8952f08ffee1",
+  "output_dir": "<TEMP>/viz-example",
   "checks": [
     "input/source CSV/spec/map/artifact hashes",
     "raw point values and SVG marker coordinates",

@@ -21,7 +21,7 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 
 正式案例推荐两命令入口：先 `run_workflow.py inspect` 检查实际输入和契约，再 `run_workflow.py run` 在一条命令内完成出图、独立核验和动态契约 finalize；`run_workflow.py finalize` 可在 Agent 修订 `result.json` 后单独重跑。底层仍保留 `visualize.py`、`verify_visualization.py`、`harbor_case.py` 三个可审查入口。
 
-某些状态返回码有意非零：绘图器存在**阻断性**警告或 `partial` 时返回 1、规范/数据错误返回 2；核验器发现问题返回 1；Harbor finalize 有未填契约字段返回 1。建议者保留在 `result.json`、`figure_map.json` 的 `warnings`/`uncertainty` 中，但不单独把完整图降为 `partial`。应读取 JSON 错误、警告严重级别和报告，而不是只看进程状态。
+某些状态返回码有意非零：绘图器存在任何已发出警告或 `partial` 时返回 1、规范/数据错误返回 2；核验器发现问题返回 1；Harbor finalize 有未填契约字段返回 1。所有警告（含窄面板、色板复用、小样本）均保留在 `result.json`、`figure_map.json` 的 `warnings`/`uncertainty` 中，并使状态为 `partial`；不因图“看起来完整”而掩盖限制。应读取 JSON 错误、警告严重级别和报告，而不是只看进程状态。
 
 ## `viz_spec.json` 规范
 

@@ -52,7 +52,7 @@ python /skills/weekly-skill/resources/run_workflow.py finalize --case /input/cas
 - 显著性只在 grouped bar 上实现：Welch t 或 Mann–Whitney，声明 alternative；可选 Holm 校正，显示数值 p 和每组 n。检验是探索性证据，不写因果。
 - box/violin：默认线性四分位、1.5×IQR，可叠加原值；n<2 或零范围 violin 不画密度并转 partial，绝不伪造。
 - 相关热图：Pearson/Spearman、成对完整 n、单元色和固定色标范围逐格核验；相关不等于因果。
-- log 轴必须明确声明且全部严格正值；非正值直接拒绝，不静默过滤。类别超过上限直接拒绝，须显式筛选或分面。窄面板、色板复用、小样本是 `advisory`，保留在 `warnings/uncertainty` 但不把完整结果降为 partial；字体/中文缺字、画布溢出、不可估计误差/趋势、越界 bin 等是 `blocking`，使状态为 partial 并返回非零。
+- log 轴必须明确声明且全部严格正值；非正值直接拒绝，不静默过滤。类别超过上限直接拒绝，须显式筛选或分面。所有已发出警告均为 `blocking`，保留在 `warnings/uncertainty` 并使状态为 partial、返回非零；包括窄面板、色板复用、小样本、字体/中文缺字、画布溢出、不可估计误差/趋势和越界 bin。
 - 双轴目前不渲染，即使给理由也须另作审查实现；优先分面。scale bar 仅任务提供物理含义、x/y 同单位且有 justification 时允许。
 
 ## 产物与验收

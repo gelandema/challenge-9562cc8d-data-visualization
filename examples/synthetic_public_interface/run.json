@@ -11,7 +11,7 @@
   "status": "passed",
   "command": "python visualize.py --spec viz_spec.json --output-dir <output>",
   "spec_sha256": "43d0e8a84dc19ae1a26e59345dd55e86abfe9c1f71ddf9dadf31b4c87c4d2908",
-  "figure_map_sha256": "69e2ec6a47640daeba2da3acf916a8d66eaedac117b98d43fd08da79f9928cc5",
+  "figure_map_sha256": "562974500c7ef97dd8c0ad7f3845bffeff92ecc95b34852f35b0d375bd6e5836",
   "inputs": [
     {
       "name": "main",

@@ -10,7 +10,7 @@ python benchmark/run_ablation.py
 
 | 探针 | v1.0.0 | v1.1.0 | 直接观察 |
 |---|---|---|---|
-| 75 mm 双分面散点（仅窄面板提示） | `partial`，退出 1 | `passed`，退出 0，核验 0 error | 提示级警告不再把完整图误降级 |
+| 75 mm 双分面散点（仅窄面板提示） | `partial`，退出 1 | `partial`，退出 1，核验 0 error | 保守策略：窄面板警告仍为 blocking，不降级 |
 | 分类频数柱 `statistic=count` | `failed`，退出 2 | `passed`，退出 0，核验 0 error | 新增真实类别频数能力 |
 | 散点 OLS 趋势 `trend={"method":"ols"}` | `failed`，退出 2 | `passed`，退出 0，核验 0 error | 新增趋势并接受独立数值复算 |
 | 完整工作流（inspect→出图→核验→finalize） | 4 次子进程调用，契约完整 | 2 次子进程调用，契约完整 | 调用次数减少 2 次 |

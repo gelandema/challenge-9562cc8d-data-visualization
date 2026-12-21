@@ -37,10 +37,10 @@ VERSION = "1.1.0"
 DEFAULT_COLORS = ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#000000"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "<", ">", "h", "p", "*"]
 LINESTYLES = ["-", "--", ":", "-."]
-# These warnings remain visible in captions/maps/uncertainty, but do not make a
-# complete figure scientifically unusable. Blocking limitations still set the
-# overall status to partial.
-ADVISORY_WARNING_CODES = {"narrow_panels", "palette_reused", "small_sample"}
+# Conservative policy: every emitted warning remains blocking and is surfaced in
+# the status, caption, map and uncertainty. Do not downgrade narrow panels,
+# reused palettes or small samples to advisory without task-specific evidence.
+ADVISORY_WARNING_CODES = set()
 
 
 class VizError(ValueError):
