@@ -11,7 +11,7 @@
 - 无网络依赖，不写入输入；CSV/TSV 只读，SQLite 使用 `mode=ro`、`PRAGMA query_only=ON` 和 authorizer 三重限制。
 - SVG 以文本方式保留标签，PDF 使用 TrueType 字体嵌入。没有中文字体时会明确 partial；需要中文时，应在 `font.family` 列实际安装且逐字覆盖全部标签的字体链。
 
-本地 synthetic 接口示例（不是正式案例输出）：
+本地 synthetic 接口示例（不是正式案例输出；文本产物见 `examples/synthetic_public_interface/`）：
 
 ```bash
 python resources/visualize.py --spec synthetic/viz_spec.json --output-dir ./synthetic-output
@@ -19,7 +19,9 @@ python resources/verify_visualization.py --output-dir ./synthetic-output
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-某些状态返回码有意非零：绘图器有警告时返回 1、规范/数据错误返回 2；核验器发现问题返回 1；Harbor finalize 有未填契约字段返回 1。应读取 JSON 错误和报告，而不是只看进程状态。
+正式案例推荐两命令入口：先 `run_workflow.py inspect` 检查实际输入和契约，再 `run_workflow.py run` 在一条命令内完成出图、独立核验和动态契约 finalize；`run_workflow.py finalize` 可在 Agent 修订 `result.json` 后单独重跑。底层仍保留 `visualize.py`、`verify_visualization.py`、`harbor_case.py` 三个可审查入口。
+
+某些状态返回码有意非零：绘图器存在**阻断性**警告或 `partial` 时返回 1、规范/数据错误返回 2；核验器发现问题返回 1；Harbor finalize 有未填契约字段返回 1。建议者保留在 `result.json`、`figure_map.json` 的 `warnings`/`uncertainty` 中，但不单独把完整图降为 `partial`。应读取 JSON 错误、警告严重级别和报告，而不是只看进程状态。
 
 ## `viz_spec.json` 规范
 
@@ -94,6 +96,15 @@ SQLite 声明表或单条只读查询：
 
 log 只能写 `x_scale` 或 `y_scale: "log"`，所有实际绘制值必须严格大于零。不能把条形图设 log；比例比较应改用散点。
 
+散点可选 OLS 趋势线：
+
+```json
+{"id":"fit", "type":"scatter", "x":"concentration_mg_l", "y":"response_mpa",
+ "trend":{"method":"ols"}}
+```
+
+`trend` 只支持 scatter、线性坐标、数值/序列 x，且要求至少 3 个保留观测、x 至少两个不同值、y 非常数。按组（`group`）分别拟合；每条线在 `figure_map.json` 记录 `slope/intercept/r/r_squared/p_value/95% 系数区间/n/source_rows` 和 SVG 端点，由核验器独立复算。趋势线是描述性模型，不自动添加置信带，也不表达因果；不可估计时产生阻断性警告而不是画假线。
+
 ### histogram
 
 ```json
@@ -120,6 +131,8 @@ log 只能写 `x_scale` 或 `y_scale: "log"`，所有实际绘制值必须严格
 ```
 
 `error.kind`：none、sd、sem、ci95。SD 是 `n-1` 样本标准差；SEM 为 `SD/sqrt(n)`；CI 是双侧 95% Student-t 均值区间，n<2 时不可估计，因此不画，不会写成零。柱从 0 起，自动范围保留负值和误差范围。`statistic:"raw"` 仅无 group 时使用，n=1 的原值分别薄柱显示。
+
+`statistic:"count"` 绘制分类频数，不需要 `y`，不得同时声明误差线或显著性。可按 `group` 给出各类别内各组计数；每根柱的 `value`、`n` 和 `source_rows` 是精确非缺失观测数，零计数也保留为零，只有精确重复政策等真实声明口径会改变它。图注明确“频数，不是均值或比例”。
 
 显著性例：
 
@@ -167,8 +180,10 @@ output/
 
 ## 独立核验范围与边界
 
-核验器不 import 绘图器，重读冻结输入并复算：点值与 SVG marker、真实折线顶点、原值/均值柱、直方图 bin、box 四分位、样本量、SD/SEM/CI、显著性、相关和 cell RGB、源 CSV 字段值；检查单位、图例、面板、图注、输入/规范/源码/map/图片哈希链，以及 SVG/PDF/PNG 签名、PDF 嵌字体、PNG DPI 和像素/mm 关系。
+核验器不 import 绘图器，重读冻结输入并复算：点值与 SVG marker、真实折线顶点、原值/均值/频数柱、直方图 bin、box 四分位、样本量、SD/SEM/CI、显著性、OLS 斜率/截距/R²/p/系数区间及 SVG 趋势线端点、相关和 cell RGB、源 CSV 字段值；检查单位、图例、面板、图注、输入/规范/源码/map/图片哈希链，以及 SVG/PDF/PNG 签名、PDF 嵌字体、PNG DPI 和像素/mm 关系。
 
 这可检测常见的单文件篡改、陈旧映射和伪造扩展名，但不是对攻击者同时重写所有文件及 hash 的密码学签名；未提供外部可信时间戳。颜色可辨依赖声明色板、marker/线型和最终目检，不能保证每本期刊的专色规范。文本审计覆盖缺字和画布溢出，不保证所有审美偏好。显著性不做实验设计审查，CI 也不替代模型假设检查。
 
-维护命令仅使用 synthetic：`python -m unittest discover -s tests -p 'test_*.py' -v`。本地 GitHub 链接按“仅本地、不建仓库不上传”要求不提供，不声称附加分或对照增益。
+维护命令仅使用 synthetic：`python -m unittest discover -s tests -p 'test_*.py' -v`。当前 32 项测试全部通过。`benchmark/run_ablation.py` 给出 v1.0.0 公开代码与 v1.1.0 的 synthetic 工程消融，报告在 `benchmark/results/`；它是本地前后对照，不是平台基础 Agent 对照，也不声称官方分数或官方增益。
+
+公开仓库：<https://github.com/gelandema/challenge-9562cc8d-data-visualization>（链接见 `GITHUB_URL.txt`）。

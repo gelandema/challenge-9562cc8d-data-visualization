@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image
+from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "resources"))
@@ -343,6 +344,99 @@ class SyntheticVisualizationTests(unittest.TestCase):
         for name in relative:
             self.assertEqual(hashlib.sha256((out / name).read_bytes()).hexdigest(),
                              hashlib.sha256((reproduced / name).read_bytes()).hexdigest(), name)
+
+
+    def test_28_count_bar_exact_frequencies(self):
+        fig = {"id": "counts", "type": "grouped_bar", "x": "xcat", "statistic": "count", "error": {"kind": "none"}}
+        out, summary, _ = self.render(fig)
+        self.assertEqual("passed", summary["status"])
+        manifest = json.loads((out / "figure_map.json").read_text())
+        panel = manifest["figures"][0]["panels"][0]
+        self.assertEqual("count", panel["statistic"])
+        self.assertEqual([6, 6], [bar["value"] for bar in panel["elements"]["bars"]])
+        self.assertEqual([6, 6], [bar["n"] for bar in panel["elements"]["bars"]])
+        self.assertIn("Count (observations)", panel["y"]["label"])
+        grouped = {"id": "counts_grouped", "type": "grouped_bar", "x": "xcat", "group": "grp",
+                   "statistic": "count"}
+        out2, summary2, _ = self.render(grouped)
+        self.assertEqual("passed", summary2["status"])
+        manifest2 = json.loads((out2 / "figure_map.json").read_text())
+        self.assertEqual([3, 3, 3, 3], [bar["value"] for bar in manifest2["figures"][0]["panels"][0]["elements"]["bars"]])
+
+    def test_29_count_bar_rejects_value_or_significance_mixing(self):
+        for fig in [
+            {"id": "count_y", "type": "grouped_bar", "x": "xcat", "y": "y", "statistic": "count"},
+            {"id": "count_test", "type": "grouped_bar", "x": "xcat", "statistic": "count",
+             "significance": [{"groups": ["A", "B"], "test": "welch_ttest"}]},
+            {"id": "count_err", "type": "grouped_bar", "x": "xcat", "statistic": "count",
+             "error": {"kind": "sem"}},
+        ]:
+            spec = self.spec(); spec["figures"] = [fig]
+            with self.subTest(fig=fig["id"]), self.assertRaises(visualize.VizError):
+                visualize.run_spec(self.write_case(spec), self.root / f"bad_{fig['id']}")
+
+    def test_30_scatter_ols_trend_and_independent_verification(self):
+        fig = {"id": "fit", "type": "scatter", "x": "x", "y": "y", "trend": {"method": "ols"}}
+        out, summary, _ = self.render(fig)
+        self.assertEqual("passed", summary["status"])
+        manifest = json.loads((out / "figure_map.json").read_text())
+        fit = manifest["figures"][0]["panels"][0]["elements"]["trends"][0]
+        expected = stats.linregress(self.data["x"], self.data["y"])
+        self.assertAlmostEqual(float(expected.slope), fit["slope"], places=10)
+        self.assertAlmostEqual(float(expected.intercept), fit["intercept"], places=10)
+        self.assertAlmostEqual(float(expected.rvalue ** 2), fit["r_squared"], places=10)
+        self.assertEqual(12, fit["n"])
+        self.assertIn("OLS trend", manifest["figures"][0]["caption"])
+        # Recompute the map hash after tampering so the numeric verifier, not only the hash, must catch it.
+        path = out / "figure_map.json"
+        tampered = json.loads(path.read_text())
+        tampered["figures"][0]["panels"][0]["elements"]["trends"][0]["slope"] += 0.25
+        path.write_text(json.dumps(tampered), encoding="utf-8")
+        run_path = out / "run.json"
+        run_record = json.loads(run_path.read_text())
+        run_record["figure_map_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        run_path.write_text(json.dumps(run_record), encoding="utf-8")
+        errors = verify_visualization.verify(out)
+        self.assertTrue(any("OLS trend statistic mismatch" in e for e in errors), errors)
+
+    def test_31_advisory_warning_preserves_completed_status(self):
+        fig = {"id": "narrow", "type": "scatter", "x": "x", "y": "y", "facet": "grp", "x_label": "X"}
+        def mutate(spec):
+            spec["export"].update({"width_mm": 75, "height_mm": 82})
+        out, summary, errors = self.render(fig, mutate=mutate, expect_errors=True)
+        self.assertEqual([], errors)
+        self.assertEqual("passed", summary["status"])
+        self.assertTrue(any(w["code"] == "narrow_panels" and w["severity"] == "advisory" for w in summary["warnings"]))
+        result = json.loads((out / "result.json").read_text())
+        self.assertEqual("passed", result["status"])
+        self.assertEqual(1, result["summary"]["advisory_warning_count"])
+        self.assertEqual(0, result["summary"]["blocking_warning_count"])
+
+    def test_32_two_command_workflow_inspect_run_verify_finalize(self):
+        spec = self.spec()
+        spec["case_id"] = "synthetic-workflow"
+        spec["figures"] = [{"id": "workflow_scatter", "type": "scatter", "x": "x", "y": "y"}]
+        spec_path = self.write_case(spec)
+        case = {"case_id": "synthetic-workflow", "output_contract": ["caption_path", "figure_map_path"]}
+        (self.root / "case.json").write_text(json.dumps(case), encoding="utf-8")
+        (self.root / "task.md").write_text("SYNTHETIC workflow test, not a formal case.\n", encoding="utf-8")
+        context = self.root / "context.json"
+        inspect = subprocess.run([sys.executable, str(ROOT / "resources" / "run_workflow.py"), "inspect",
+                                  "--case", str(self.root / "case.json"), "--task", str(self.root / "task.md"),
+                                  "--out", str(context)], capture_output=True, text=True)
+        self.assertEqual(0, inspect.returncode, msg=inspect.stdout + inspect.stderr)
+        out = self.root / "workflow_output"
+        run = subprocess.run([sys.executable, str(ROOT / "resources" / "run_workflow.py"), "run",
+                              "--spec", str(spec_path), "--output-dir", str(out),
+                              "--case", str(self.root / "case.json"), "--task", str(self.root / "task.md")],
+                             capture_output=True, text=True)
+        self.assertEqual(0, run.returncode, msg=run.stdout + run.stderr)
+        verification = json.loads((out / "verification.json").read_text())
+        result = json.loads((out / "result.json").read_text())
+        self.assertEqual("passed", verification["status"])
+        self.assertTrue(result["contract_complete"])
+        self.assertEqual("passed", result["status"])
+        self.assertEqual([], verify_visualization.verify(out))
 
 
 if __name__ == "__main__":

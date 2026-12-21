@@ -1,0 +1,102 @@
+{
+  "probe": "engineering ablation of released v1.0.0 code vs current v1.1.0 Skill",
+  "official_base_agent_comparison": false,
+  "official_score_claim": null,
+  "synthetic_only": true,
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Windows"
+  },
+  "baseline": {
+    "version": "1.0.0",
+    "source": "benchmark/baseline_v1_0/resources"
+  },
+  "skill": {
+    "version": "1.1.0",
+    "source": "resources"
+  },
+  "cases": {
+    "advisory_facet": {
+      "baseline_v1_0": {
+        "visualize_exit": 1,
+        "status": "partial",
+        "verify_exit": null,
+        "verified": null
+      },
+      "skill_v1_1_0": {
+        "visualize_exit": 0,
+        "status": "passed",
+        "verify_exit": 0,
+        "verified": true
+      }
+    },
+    "count_bar": {
+      "baseline_v1_0": {
+        "visualize_exit": 2,
+        "status": "failed",
+        "verify_exit": null,
+        "verified": null
+      },
+      "skill_v1_1_0": {
+        "visualize_exit": 0,
+        "status": "passed",
+        "verify_exit": 0,
+        "verified": true
+      }
+    },
+    "ols_trend": {
+      "baseline_v1_0": {
+        "visualize_exit": 2,
+        "status": "failed",
+        "verify_exit": null,
+        "verified": null
+      },
+      "skill_v1_1_0": {
+        "visualize_exit": 0,
+        "status": "passed",
+        "verify_exit": 0,
+        "verified": true
+      }
+    }
+  },
+  "workflow": {
+    "baseline_v1_0": {
+      "subprocess_calls": 4,
+      "all_exit_zero": true,
+      "exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed",
+      "contract_complete": true
+    },
+    "skill_v1_1_0": {
+      "subprocess_calls": 2,
+      "all_exit_zero": true,
+      "exits": [
+        0,
+        0
+      ],
+      "status": "passed",
+      "contract_complete": true
+    }
+  },
+  "measured_deltas": {
+    "advisory_facet_false_partial": {
+      "baseline": "partial",
+      "skill": "passed"
+    },
+    "new_chart_capability_cases": {
+      "baseline_passed": 0,
+      "skill_passed": 2,
+      "total": 2
+    },
+    "workflow_subprocess_calls": {
+      "baseline": 4,
+      "skill": 2,
+      "reduction": 2
+    }
+  }
+}

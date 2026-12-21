@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "output_dir": "C:\\Users\\ASUS\\AppData\\Local\\Temp\\brain\\viz-example-29f3177afbab488d9b1d8952f08ffee1",
+  "checks": [
+    "input/source CSV/spec/map/artifact hashes",
+    "raw point values and SVG marker coordinates",
+    "bars/histogram counts/SD/SEM/CI/error geometry",
+    "box quartiles/series/n",
+    "correlation coefficients/pairwise n/cell colors/colorbar",
+    "unit/legend/panel/caption text",
+    "SVG/PDF/PNG signatures, physical dimensions and PNG DPI"
+  ],
+  "errors": []
+}

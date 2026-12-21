@@ -1,0 +1,398 @@
+{
+  "schema_version": "1.1",
+  "case_id": "synthetic-public-interface",
+  "spec_sha256": "43d0e8a84dc19ae1a26e59345dd55e86abfe9c1f71ddf9dadf31b4c87c4d2908",
+  "code_sha256": "a90a89446e3bacd99722eb8bc59ef254f6c83c99cfb431ae43af08b3affff473",
+  "figures": [
+    {
+      "id": "calibration_scatter",
+      "type": "scatter",
+      "title": "Synthetic material calibration by batch",
+      "source": {
+        "name": "main",
+        "path": "input/00_main.csv",
+        "sha256": "d741df575e44609a5471f038a6c8729279a04421483e8ac6cfc31114565448f1",
+        "original_sha256": "d741df575e44609a5471f038a6c8729279a04421483e8ac6cfc31114565448f1"
+      },
+      "export": {
+        "width_mm": 180.0,
+        "height_mm": 92.0,
+        "dpi": 320
+      },
+      "quality": {
+        "source": "main",
+        "source_rows_after_duplicate_policy": 18,
+        "rows_before_figure_filters_and_missing": 18,
+        "filters": [],
+        "missing_policy": "exclude",
+        "missing_required_values": {
+          "time_s": 0,
+          "mass_g": 0,
+          "material": 0,
+          "batch": 0
+        },
+        "rows_excluded_for_missing": 0,
+        "plotted_rows": 18
+      },
+      "data_policy": {
+        "duplicates": "keep",
+        "missing": "exclude",
+        "filters": []
+      },
+      "font": {
+        "family": [
+          "DejaVu Sans"
+        ],
+        "size_pt": 8.0
+      },
+      "panels": [
+        {
+          "index": 0,
+          "label": "a",
+          "facet": {
+            "field": "batch",
+            "value": "one"
+          },
+          "rows": 9,
+          "x": {
+            "scale": "linear",
+            "field": "time_s",
+            "label": "Calibration time (s)",
+            "unit": "s",
+            "role": "sequence",
+            "limits": [
+              -0.2,
+              4.2
+            ]
+          },
+          "y": {
+            "scale": "linear",
+            "field": "mass_g",
+            "label": "Measured mass (g)",
+            "unit": "g",
+            "role": "continuous",
+            "limits": [
+              0.748,
+              2.552
+            ]
+          },
+          "elements": {
+            "points": [
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p000:points:s000",
+                "source_row": 0,
+                "x": 0,
+                "y": 1.02,
+                "x_plot": 0.0,
+                "y_plot": 1.02,
+                "x_svg": 56.12964222664638,
+                "y_svg": 197.09999819711663
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p000:points:s000",
+                "source_row": 1,
+                "x": 1,
+                "y": 1.48,
+                "x_plot": 1.0,
+                "y_plot": 1.48,
+                "x_svg": 103.56493460987829,
+                "y_svg": 147.4389061797056
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p000:points:s000",
+                "source_row": 2,
+                "x": 2,
+                "y": 2.03,
+                "x_plot": 2.0,
+                "y_plot": 2.03,
+                "x_svg": 151.00022699311023,
+                "y_svg": 88.0615135501925
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p000:points:s000",
+                "source_row": 3,
+                "x": 3,
+                "y": 2.47,
+                "x_plot": 3.0,
+                "y_plot": 2.47,
+                "x_svg": 198.43551937634214,
+                "y_svg": 40.55959944658193
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p000:points:s001",
+                "source_row": 4,
+                "x": 0,
+                "y": 0.83,
+                "x_plot": 0.0,
+                "y_plot": 0.83,
+                "x_svg": 56.12964222664638,
+                "y_svg": 217.61218837822116
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p000:points:s001",
+                "source_row": 5,
+                "x": 1,
+                "y": 1.11,
+                "x_plot": 1.0,
+                "y_plot": 1.11,
+                "x_svg": 103.56493460987829,
+                "y_svg": 187.38369758501446
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p000:points:s001",
+                "source_row": 6,
+                "x": 2,
+                "y": 1.39,
+                "x_plot": 2.0,
+                "y_plot": 1.39,
+                "x_svg": 151.00022699311023,
+                "y_svg": 157.15520679180779
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p000:points:s001",
+                "source_row": 7,
+                "x": 3,
+                "y": 1.72,
+                "x_plot": 3.0,
+                "y_plot": 1.72,
+                "x_svg": 198.43551937634214,
+                "y_svg": 121.52877121409988
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p000:points:s001",
+                "source_row": 8,
+                "x": 4,
+                "y": 2.13,
+                "x_plot": 4.0,
+                "y_plot": 2.13,
+                "x_svg": 245.87081175957402,
+                "y_svg": 77.26562398119009
+              }
+            ]
+          },
+          "axes_bbox_svg": [
+            46.64258375,
+            31.70696999999997,
+            255.35787023622044,
+            226.46481782480313
+          ]
+        },
+        {
+          "index": 1,
+          "label": "b",
+          "facet": {
+            "field": "batch",
+            "value": "two"
+          },
+          "rows": 9,
+          "x": {
+            "scale": "linear",
+            "field": "time_s",
+            "label": "Calibration time (s)",
+            "unit": "s",
+            "role": "sequence",
+            "limits": [
+              -0.2,
+              4.2
+            ]
+          },
+          "y": {
+            "scale": "linear",
+            "field": "mass_g",
+            "label": "Measured mass (g)",
+            "unit": "g",
+            "role": "continuous",
+            "limits": [
+              0.853,
+              3.427
+            ]
+          },
+          "elements": {
+            "points": [
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p001:points:s000",
+                "source_row": 9,
+                "x": 0,
+                "y": 1.34,
+                "x_plot": 0.0,
+                "y_plot": 1.34,
+                "x_svg": 308.00775246286696,
+                "y_svg": 189.61669354715002
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p001:points:s000",
+                "source_row": 10,
+                "x": 1,
+                "y": 1.92,
+                "x_plot": 1.0,
+                "y_plot": 1.92,
+                "x_svg": 355.44304484609887,
+                "y_svg": 145.7318638119574
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p001:points:s000",
+                "source_row": 11,
+                "x": 2,
+                "y": 2.66,
+                "x_plot": 2.0,
+                "y_plot": 2.66,
+                "x_svg": 402.8783372293308,
+                "y_svg": 89.74087414981506
+              },
+              {
+                "series": 0,
+                "collection_id": "calibration_scatter:p001:points:s000",
+                "source_row": 12,
+                "x": 3,
+                "y": 3.31,
+                "x_plot": 3.0,
+                "y_plot": 3.31,
+                "x_svg": 450.31362961256275,
+                "y_svg": 40.55959944658193
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p001:points:s001",
+                "source_row": 13,
+                "x": 0,
+                "y": 0.97,
+                "x_plot": 0.0,
+                "y_plot": 0.97,
+                "x_svg": 308.00775246286696,
+                "y_svg": 217.61218837822116
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p001:points:s001",
+                "source_row": 14,
+                "x": 1,
+                "y": 1.29,
+                "x_plot": 1.0,
+                "y_plot": 1.29,
+                "x_svg": 355.44304484609887,
+                "y_svg": 193.3998685243218
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p001:points:s001",
+                "source_row": 15,
+                "x": 2,
+                "y": 1.57,
+                "x_plot": 2.0,
+                "y_plot": 1.57,
+                "x_svg": 402.8783372293308,
+                "y_svg": 172.21408865215983
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p001:points:s001",
+                "source_row": 16,
+                "x": 3,
+                "y": 1.99,
+                "x_plot": 3.0,
+                "y_plot": 1.99,
+                "x_svg": 450.31362961256275,
+                "y_svg": 140.4354188439169
+              },
+              {
+                "series": 1,
+                "collection_id": "calibration_scatter:p001:points:s001",
+                "source_row": 17,
+                "x": 4,
+                "y": 2.37,
+                "x_plot": 4.0,
+                "y_plot": 2.37,
+                "x_svg": 497.7489219957946,
+                "y_svg": 111.68328901741137
+              }
+            ]
+          },
+          "axes_bbox_svg": [
+            298.5206939862206,
+            31.70696999999997,
+            507.23598047244104,
+            226.46481782480313
+          ]
+        }
+      ],
+      "series": [
+        {
+          "index": 0,
+          "value": "A",
+          "label": "A",
+          "color": "#0072B2",
+          "marker": "o",
+          "linestyle": "-"
+        },
+        {
+          "index": 1,
+          "value": "B",
+          "label": "B",
+          "color": "#E69F00",
+          "marker": "s",
+          "linestyle": "--"
+        }
+      ],
+      "warnings": [],
+      "caption": "Synthetic material calibration by batch. Source SHA-256 d741df575e44609a5471f038a6c8729279a04421483e8ac6cfc31114565448f1. Panels: a: n=9; b: n=9. Scatter of Measured mass (g) versus Calibration time (s); each marker is one retained source row. Axis scales: x=linear, y=linear; log means a base-10 display transform and nonpositive values are rejected. Series sample sizes are printed in the legend; colors are paired with distinct markers/line styles for grayscale recognition. Missing policy: exclude (0 required-value rows excluded); duplicate policy: keep. Filters and excluded-row counts are in figure_map.json; retained source-row IDs are in the figure CSV.",
+      "data_csv": {
+        "path": "data/figure_01_calibration_scatter.csv",
+        "sha256": "5b84dc7352e770bcc39fe7ca41e6c829de2d83546ecf23e0aac50e7d337efd5c",
+        "rows": 18
+      },
+      "artifacts": {
+        "svg": {
+          "path": "figures/figure_01_calibration_scatter.svg",
+          "sha256": "703eb53dcdeb8ec4d00d1a40e75cf3e00c9bcec14f740d53f57dac5e4de746b1",
+          "bytes": 30896,
+          "width_mm": 180.0,
+          "height_mm": 92.0,
+          "dpi": 320
+        },
+        "pdf": {
+          "path": "figures/figure_01_calibration_scatter.pdf",
+          "sha256": "6e2598af06ef5de93d00d588a4deec84eeb61ac6138306623c7956dfd109bf56",
+          "bytes": 19110,
+          "width_mm": 180.0,
+          "height_mm": 92.0,
+          "dpi": 320
+        },
+        "png": {
+          "path": "figures/figure_01_calibration_scatter.png",
+          "sha256": "306ab4d2b57c51951061b26ce4dc02c328396e9608260be82bff15818edee7ed",
+          "bytes": 114073,
+          "width_mm": 180.0,
+          "height_mm": 92.0,
+          "dpi": 320
+        }
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "name": "main",
+      "path": "input/00_main.csv",
+      "sha256": "d741df575e44609a5471f038a6c8729279a04421483e8ac6cfc31114565448f1",
+      "format": "csv",
+      "query": null,
+      "quality": {
+        "initial_rows": 18,
+        "duplicate_policy": "keep",
+        "exact_duplicate_rows": 0,
+        "rows_after_duplicate_policy": 18
+      }
+    }
+  ]
+}

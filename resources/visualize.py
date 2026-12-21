@@ -33,10 +33,14 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 DEFAULT_COLORS = ["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#000000"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "<", ">", "h", "p", "*"]
 LINESTYLES = ["-", "--", ":", "-."]
+# These warnings remain visible in captions/maps/uncertainty, but do not make a
+# complete figure scientifically unusable. Blocking limitations still set the
+# overall status to partial.
+ADVISORY_WARNING_CODES = {"narrow_panels", "palette_reused", "small_sample"}
 
 
 class VizError(ValueError):
@@ -505,7 +509,7 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
     allowed_keys = {"id", "type", "source", "title", "x", "y", "group", "facet", "fields", "filters", "missing",
                     "category_orders", "panel_labels", "x_label", "y_label", "x_scale", "y_scale", "export", "n_labels",
                     "line_order", "bins", "show_points", "quartile_method", "whis", "statistic", "error", "significance",
-                    "p_adjust", "method", "color_limits", "colormap", "min_periods", "scale_bar", "secondary_y"}
+                    "p_adjust", "method", "color_limits", "colormap", "min_periods", "scale_bar", "secondary_y", "trend"}
     unknown = sorted(set(figure) - allowed_keys)
     if unknown:
         raise VizError(f"Unsupported/undeclared figure specification keys {unknown}; refusing to ignore a requested transformation")
@@ -542,11 +546,37 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
         assert_log_values(work, names, [xscale, yscale])
     if kind == "grouped_bar" and (xscale != "linear" or yscale != "linear"):
         raise VizError("Bar charts require linear axes and a zero baseline; use points for ratio/log comparisons")
-    error = validate_error(figure) if kind == "grouped_bar" else {"kind": "none", "ddof": 1}
-    if kind == "grouped_bar" and figure.get("statistic", "mean") not in {"mean", "raw"}:
-        raise VizError("grouped_bar statistic must be mean or raw")
-    if kind == "grouped_bar" and figure.get("statistic", "mean") == "raw" and group_field:
-        raise VizError("Raw grouped bars are ambiguous with a group field; use scatter or declare mean with error semantics")
+    statistic = figure.get("statistic", "mean") if kind == "grouped_bar" else None
+    if kind == "grouped_bar":
+        if statistic not in {"mean", "raw", "count"}:
+            raise VizError("grouped_bar statistic must be mean, raw, or count")
+        if statistic == "count":
+            if figure.get("y") is not None:
+                raise VizError("Count bars use only the declared categorical x/group fields; omit y to avoid mixing count and value semantics")
+            if figure.get("significance"):
+                raise VizError("Significance annotations require a mean/value outcome; count bars are descriptive frequency plots")
+            supplied_error = figure.get("error", {"kind": "none"})
+            if not isinstance(supplied_error, dict) or supplied_error.get("kind", "none") != "none":
+                raise VizError("Count bars do not have an error bar; declare error.kind=none or omit error")
+            error = {"kind": "none", "ddof": 1}
+        else:
+            error = validate_error(figure)
+        if statistic == "raw" and group_field:
+            raise VizError("Raw grouped bars are ambiguous with a group field; use scatter or declare mean with error semantics")
+    else:
+        error = {"kind": "none", "ddof": 1}
+    trend = figure.get("trend")
+    if trend is not None:
+        if kind != "scatter":
+            raise VizError("trend is implemented for scatter plots only; do not silently add a fit line to other figure types")
+        if not isinstance(trend, dict) or set(trend) - {"method"} or trend.get("method", "ols") != "ols":
+            raise VizError("trend requires an explicit OLS declaration: {\"method\": \"ols\"}")
+        if len(work) < 3:
+            raise VizError("OLS trend requires at least three retained observations")
+        if fields[figure["x"]]["role"] not in {"continuous", "sequence"}:
+            raise VizError("OLS trend requires a numeric continuous/sequence x field; use a correlation or descriptive plot for categorical x")
+        if xscale != "linear" or yscale != "linear":
+            raise VizError("OLS trend requires linear x/y axes; declaring a log trend on untransformed values would be misleading")
     settings = export_settings(spec, figure)
     if settings["width_mm"] / max(1, len(facets)) < 42:
         warnings_out.append({"figure_id": fid, "code": "narrow_panels", "message": "Panel width is below 42 mm; labels may require a wider export or fewer facets"})
@@ -602,6 +632,12 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
                 panel["y"].update({"field": yfield, "label": axis_label(yfield, fields, figure, "y"), "unit": fields[yfield]["unit"],
                                    "role": fields[yfield]["role"]})
                 ax.set_ylabel(panel["y"]["label"])
+            elif kind == "grouped_bar" and statistic == "count":
+                count_label = str(figure.get("y_label", "Count"))
+                if "(observations)" not in count_label:
+                    count_label += " (observations)"
+                panel["y"] = {"field": "count", "label": count_label, "unit": "observations", "scale": "linear", "role": "count"}
+                ax.set_ylabel(count_label)
             ax.set_xlabel(panel["x"]["label"])
         ax.grid(True, color="#D9D9D9", linewidth=0.45, alpha=0.75, zorder=0)
         ax.set_axisbelow(True)
@@ -644,6 +680,38 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
             panel["elements"]["points"] = points_map
             if line_map:
                 panel["elements"]["lines"] = line_map
+            if trend is not None:
+                trend_map = []
+                for gi, gv in enumerate(gvals):
+                    series = sub if gv == "__all__" else sub.loc[sub[group_field] == gv].copy()
+                    xnums = np.array([float(v) for v in series[figure["x"]]], dtype=float)
+                    ynums = series[figure["y"]].to_numpy(float)
+                    if len(series) < 3 or np.unique(xnums).size < 2 or np.ptp(ynums) == 0:
+                        warnings_out.append({"figure_id": fid, "code": "trend_not_estimable",
+                                             "message": f"Panel {plabel}, series {gv}: OLS requires n>=3, two distinct x values and nonconstant y"})
+                        continue
+                    fit = stats.linregress(xnums, ynums)
+                    xmin, xmax = float(np.min(xnums)), float(np.max(xnums))
+                    ymin_fit, ymax_fit = float(fit.slope * xmin + fit.intercept), float(fit.slope * xmax + fit.intercept)
+                    style = style_for(gi, palette["colors"])
+                    tid = f"{fid}:p{pi:03d}:trend:s{gi:03d}"
+                    fit_line = ax.plot([xmin, xmax], [ymin_fit, ymax_fit], color=style["color"], linestyle="--",
+                                       linewidth=1.15, zorder=2)[0]
+                    set_path_gid(fit_line, tid)
+                    tcrit = float(stats.t.ppf(0.975, len(series) - 2))
+                    se = float(fit.stderr) if math.isfinite(float(fit.stderr)) else None
+                    intercept_se = se * math.sqrt(float(np.sum(xnums * xnums)) / len(series)) if se is not None else None
+                    trend_map.append({
+                        "id": tid, "series": gi, "series_label": mapping["series"][gi]["label"],
+                        "method": "ols", "source_rows": series["__source_row__"].astype(int).tolist(),
+                        "n": int(len(series)), "x_min": xmin, "x_max": xmax,
+                        "slope": js(fit.slope), "intercept": js(fit.intercept),
+                        "slope_ci95": [js(fit.slope - tcrit * se), js(fit.slope + tcrit * se)] if se is not None else [None, None],
+                        "intercept_ci95": [js(fit.intercept - tcrit * intercept_se), js(fit.intercept + tcrit * intercept_se)] if intercept_se is not None else [None, None],
+                        "r": js(fit.rvalue), "r_squared": js(fit.rvalue ** 2 if math.isfinite(float(fit.rvalue)) else None),
+                        "p_value": js(fit.pvalue), "slope_stderr": js(se), "endpoints_svg": None})
+                if trend_map:
+                    panel["elements"]["trends"] = trend_map
             if group_field:
                 ax.legend(frameon=False, fontsize=max(6, size - 0.5), loc="best")
             else:
@@ -767,22 +835,28 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
                     selection = sub.loc[sub[figure["x"]] == xc]
                     if gv != "__all__":
                         selection = selection.loc[selection[group_field] == gv]
-                    vals = selection[figure["y"]].to_numpy(float)
                     style = style_for(gi, palette["colors"])
-                    if statistic == "raw":
-                        positions = np.linspace(xi - 0.35, xi + 0.35, len(vals)).tolist() if len(vals) else []
-                        centers = vals.tolist()
-                        summaries = [{"center": float(v), "n": 1, "sd": None, "sem": None, "low": None, "high": None} for v in vals]
-                    else:
+                    if statistic == "count":
+                        count = int(len(selection))
                         positions = [xi - 0.4 + width * (gi + 0.5)]
-                        summaries = [error_summary(vals, error)]
-                        centers = [summaries[0]["center"]]
+                        centers = [float(count)]
+                        summaries = [{"center": float(count), "n": count, "sd": None, "sem": None, "low": None, "high": None}]
+                    else:
+                        vals = selection[figure["y"]].to_numpy(float)
+                        if statistic == "raw":
+                            positions = np.linspace(xi - 0.35, xi + 0.35, len(vals)).tolist() if len(vals) else []
+                            centers = vals.tolist()
+                            summaries = [{"center": float(v), "n": 1, "sd": None, "sem": None, "low": None, "high": None} for v in vals]
+                        else:
+                            positions = [xi - 0.4 + width * (gi + 0.5)]
+                            summaries = [error_summary(vals, error)]
+                            centers = [summaries[0]["center"]]
                     for ri, (pos, center, summ) in enumerate(zip(positions, centers, summaries)):
                         if center is None:
                             warnings_out.append({"figure_id": fid, "code": "empty_group", "message": f"{xc}/{gv}: no observations; no bar drawn"})
                             continue
                         gid = f"{fid}:p{pi:03d}:bar:x{xi:03d}:s{gi:03d}:r{ri:03d}"
-                        draw_width = (0.7 / max(1, len(vals))) if statistic == "raw" else width * 0.9
+                        draw_width = (0.7 / max(1, len(selection))) if statistic == "raw" else width * 0.9
                         patch = ax.bar([pos], [center], width=draw_width, bottom=0, color=style["color"], edgecolor="black",
                                        linewidth=0.45, alpha=0.82, label=mapping["series"][gi]["label"] if xi == 0 and ri == 0 else None)[0]
                         set_path_gid(patch, gid)
@@ -804,8 +878,8 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
                                         "n": summ["n"], "sd": js(summ["sd"]), "sem": js(summ["sem"]),
                                         "error": {"kind": error["kind"], "ddof": 1, "low": js(summ["low"]), "high": js(summ["high"]),
                                                   "definition": "none" if error["kind"] == "none" else ("two-sided 95% Student-t confidence interval of the mean" if error["kind"] == "ci95" else ("sample standard deviation, ddof=1" if error["kind"] == "sd" else "standard error of the mean, SD/sqrt(n), ddof=1"))},
-                                        "source_rows": selection["__source_row__"].astype(int).tolist() if statistic == "mean" else [int(selection["__source_row__"].iloc[ri])]})
-            comparisons = comparison_statistics(sub, figure, xcats, gvals)
+                                        "source_rows": selection["__source_row__"].astype(int).tolist() if statistic in {"mean", "count"} else [int(selection["__source_row__"].iloc[ri])]})
+            comparisons = [] if statistic == "count" else comparison_statistics(sub, figure, xcats, gvals)
             panel["elements"]["bars"] = bar_map
             panel["elements"]["comparisons"] = comparisons
             panel["statistic"] = statistic
@@ -945,6 +1019,10 @@ def draw_figure(spec, figure, loaded, fields, index, warnings_out):
             for source_row in line["source_rows"]:
                 point = by_row[source_row]
                 line["points_svg"] = line.get("points_svg", []) + [[point["x_svg"], point["y_svg"]]]
+        for fit in panel["elements"].get("trends", []):
+            x0, x1 = fit["x_min"], fit["x_max"]
+            fit["endpoints_svg"] = [svg_point(x0, fit["slope"] * x0 + fit["intercept"], panel),
+                                    svg_point(x1, fit["slope"] * x1 + fit["intercept"], panel)]
     mapping["panels"] = [p for _, p, _ in panel_contexts]
     caption = make_caption(mapping, figure, fields)
     mapping["caption"] = caption
@@ -966,6 +1044,12 @@ def make_caption(mapping, figure, fields):
             parts.append(f"Lines follow declared {figure.get('line_order', 'input')} order; x is a real datetime/sequence/numeric variable.")
         parts.append(f"Axis scales: x={p['x']['scale']}, y={p['y']['scale']}; log means a base-10 display transform and nonpositive values are rejected.")
         parts.append("Series sample sizes are printed in the legend; colors are paired with distinct markers/line styles for grayscale recognition.")
+        fits = p["elements"].get("trends", [])
+        if fits:
+            fit_text = "; ".join(
+                f"{f['series_label']}: slope={f['slope']:.6g}, intercept={f['intercept']:.6g}, R²={f['r_squared'] if f['r_squared'] is not None else 'NA'}, n={f['n']}"
+                for f in fits)
+            parts.append("OLS trend lines are drawn from the retained source values only: " + fit_text + ". The line is descriptive, not a causal claim, and no confidence band is drawn; the 95% coefficient intervals are stored in figure_map.json.")
     elif kind == "histogram":
         parts.append(f"Histogram of {mapping['panels'][0]['x']['label']}. Bins are left-closed/right-open except the final right-closed bin; heights are exact observation counts, not density. Sample sizes and any values outside the declared edges are reported.")
     elif kind in {"box", "violin"}:
@@ -974,6 +1058,8 @@ def make_caption(mapping, figure, fields):
         p = mapping["panels"][0]
         if p["statistic"] == "raw":
             parts.append("Bars show declared raw observations from a zero baseline; no aggregate error bars are used. Each n=1 label identifies one raw value.")
+        elif p["statistic"] == "count":
+            parts.append("Bars show exact nonmissing observation counts per declared categorical x/group combination from a zero baseline. Labels give n; counts are descriptive frequency summaries, not means or proportions, and no significance test is attached.")
         else:
             definition = p["error"]["definition"]
             parts.append(f"Bars show arithmetic group means from a zero baseline. Error bars: {definition}. n is the number of nonmissing source rows contributing to each mean. Error bars are omitted—not set to zero—when n<2.")
@@ -1164,7 +1250,11 @@ def run_spec(spec_path, output_dir):
         mapping.pop("source_path", None)
         mapping["warnings"] = [w for w in warnings_out if w.get("figure_id") == mapping["id"]]
         captions.append(f"## Figure {index + 1}: {mapping['title'] or mapping['id']}\n\n{mapping['caption']}\n\nFiles: `{mapping['artifacts']['svg']['path']}`, `{mapping['artifacts']['pdf']['path']}`, `{mapping['artifacts']['png']['path']}`. Source data: `{mapping['data_csv']['path']}`.\n")
-    manifest = {"schema_version": "1.0", "case_id": runtime_spec["case_id"], "spec_sha256": sha256(output_dir / "viz_spec.json"),
+    for warning in warnings_out:
+        warning["severity"] = "advisory" if warning.get("code") in ADVISORY_WARNING_CODES else "blocking"
+    blocking_warnings = [w for w in warnings_out if w["severity"] == "blocking"]
+    advisory_warnings = [w for w in warnings_out if w["severity"] == "advisory"]
+    manifest = {"schema_version": "1.1", "case_id": runtime_spec["case_id"], "spec_sha256": sha256(output_dir / "viz_spec.json"),
                 "code_sha256": sha256(Path(__file__).resolve()), "figures": maps,
                 "inputs": [{"name": name, "path": runtime_spec["sources"][name]["path"], "sha256": original_hashes[name],
                             "format": frozen[name]["format"], "query": frozen[name]["query"], "quality": frozen[name]["quality"]}
@@ -1173,12 +1263,16 @@ def run_spec(spec_path, output_dir):
     dump_json(manifest_path, manifest)
     (output_dir / "caption.md").write_text("# Figure captions (synthetic or case-derived, per case_id)\n\n" + "\n".join(captions), encoding="utf-8")
     write_reproduce(output_dir)
-    status = "partial" if warnings_out else "passed"
+    status = "partial" if blocking_warnings else "passed"
     uncertainty = [f"{w.get('figure_id', 'run')}: {w['message']}" for w in warnings_out]
-    result = {"case_id": runtime_spec["case_id"], "status": status, "pipeline_status": "figures and element map generated" if maps else "no figures",
-              "summary": {"figure_count": len(maps), "warning_count": len(warnings_out), "verification": "run verify_visualization.py before submission"},
+    result = {"case_id": runtime_spec["case_id"], "status": status,
+              "pipeline_status": ("figures and element map generated" if not blocking_warnings else "figures generated with blocking limitations") if maps else "no figures",
+              "summary": {"figure_count": len(maps), "warning_count": len(warnings_out),
+                          "advisory_warning_count": len(advisory_warnings), "blocking_warning_count": len(blocking_warnings),
+                          "verification": "run verify_visualization.py before submission"},
               "figures": [{"figure_id": m["id"], "type": m["type"], "svg": m["artifacts"]["svg"]["path"], "pdf": m["artifacts"]["pdf"]["path"],
-                           "png": m["artifacts"]["png"]["path"], "source_csv": m["data_csv"]["path"], "status": "partial" if m["warnings"] else "passed"} for m in maps],
+                           "png": m["artifacts"]["png"]["path"], "source_csv": m["data_csv"]["path"],
+                           "status": "partial" if any(w["severity"] == "blocking" for w in m["warnings"]) else "passed"} for m in maps],
               "sources": [{"name": name, "path": runtime_spec["sources"][name]["path"], "sha256": original_hashes[name]} for name in frozen],
               "uncertainty": uncertainty, "changes": [{"data_policy": runtime_spec["data_policy"], "details": "Only declared filters, missing exclusions, duplicate policy and line ordering were applied; retained original row IDs are exported."}],
               "artifacts": ["figure_map.json", "caption.md", "viz_spec.json", "reproduce.py", "visualize.py"]}

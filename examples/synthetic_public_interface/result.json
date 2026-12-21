@@ -1,0 +1,49 @@
+{
+  "case_id": "synthetic-public-interface",
+  "status": "passed",
+  "pipeline_status": "figures and element map generated",
+  "summary": {
+    "figure_count": 1,
+    "warning_count": 0,
+    "advisory_warning_count": 0,
+    "blocking_warning_count": 0,
+    "verification": "run verify_visualization.py before submission"
+  },
+  "figures": [
+    {
+      "figure_id": "calibration_scatter",
+      "type": "scatter",
+      "svg": "figures/figure_01_calibration_scatter.svg",
+      "pdf": "figures/figure_01_calibration_scatter.pdf",
+      "png": "figures/figure_01_calibration_scatter.png",
+      "source_csv": "data/figure_01_calibration_scatter.csv",
+      "status": "passed"
+    }
+  ],
+  "sources": [
+    {
+      "name": "main",
+      "path": "input/00_main.csv",
+      "sha256": "d741df575e44609a5471f038a6c8729279a04421483e8ac6cfc31114565448f1"
+    }
+  ],
+  "uncertainty": [],
+  "changes": [
+    {
+      "data_policy": {
+        "missing": "exclude",
+        "duplicates": "keep",
+        "max_categories": 8,
+        "max_facets": 4
+      },
+      "details": "Only declared filters, missing exclusions, duplicate policy and line ordering were applied; retained original row IDs are exported."
+    }
+  ],
+  "artifacts": [
+    "figure_map.json",
+    "caption.md",
+    "viz_spec.json",
+    "reproduce.py",
+    "visualize.py"
+  ]
+}
